@@ -1,0 +1,9 @@
+{
+  "pages": [
+    {"file": "left.json", "cursor": "alpha"},
+    {"file": "right.json", "cursor": "beta"},
+    {"file": "left.json", "cursor": "alpha"}
+  ],
+  "items": "/items", "id": "/id", "order": [["/rank", "desc"]],
+  "number": "/page", "next": "/next"
+}

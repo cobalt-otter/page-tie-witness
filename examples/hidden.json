@@ -1,0 +1,8 @@
+{
+  "pages": [{"file": "first.json", "cursor": null}],
+  "items": "/data", "id": "/id",
+  "number": "/page", "next": "/next", "more": "/more",
+  "order": [["/at", "desc"], ["/id", "asc"]],
+  "resume_prefix": 1,
+  "reference": "reference.json"
+}

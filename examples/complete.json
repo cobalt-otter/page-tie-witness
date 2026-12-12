@@ -1,0 +1,11 @@
+{
+  "pages": [
+    {"file": "continued.json", "cursor": null},
+    {"file": "remaining.json", "cursor": "token-a"}
+  ],
+  "items": "/data", "id": "/id",
+  "number": "/page", "next": "/next", "more": "/more",
+  "order": [["/at", "desc"], ["/id", "asc"]],
+  "resume_prefix": 2,
+  "reference": "reference.json"
+}
