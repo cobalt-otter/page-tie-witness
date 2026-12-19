@@ -67,7 +67,7 @@ def read_json(path, label):
     try:
         require(path.suffix == ".json" and stat.S_ISREG(path.lstat().st_mode),
                 "expected a regular .json file")
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
         data = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant)
         if "\\ud" in text or "\\uD" in text:
             validate_unicode(data)

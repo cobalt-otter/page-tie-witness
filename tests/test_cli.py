@@ -48,6 +48,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return json.loads(result.stdout)
 
+    def test_utf8_bom_on_manifest_page_and_reference(self):
+        rows = [{"at": 1, "id": "A"}]
+        config = self.manifest(rows, reference="ref.json")
+        self.write("ref.json", rows)
+        expected = self.report(config, 0)
+        for path in (self.path, self.root / "1.json", self.root / "ref.json"):
+            path.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+        self.assertEqual(self.report(self.path, 0), expected)
+
     def test_terminal_page_can_hide_two_tied_peers(self):
         result = self.report(EXAMPLES / "hidden.json")
         self.assertEqual(result["observations"], [
