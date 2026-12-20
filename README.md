@@ -1,6 +1,6 @@
 # Page Tie Witness
 
-[中文快速开始](README.zh-CN.md) · [Prior work and a runnable comparison](PRIOR_ART.md) · [MIT](LICENSE)
+[中文快速开始](README.zh-CN.md) · [Prior work and a runnable comparison](PRIOR_ART.md) · [MITNC-1.0](LICENSE)
 
 **Which rows share a page boundary but never made it into the export?** Inspect ordered JSON files locally. Supply an independent, sorted list from the same snapshot to locate absent IDs, even when a single page says it is the last one.
 
@@ -109,3 +109,5 @@ If redirecting stdout, use a fresh file. Shell redirection can truncate an input
 Use trusted, static local files that fit in memory. The report prints positions, counts and supplied page numbers. It omits ID, sort and cursor values from their respective fields. Review the page-number mapping before sharing. Missing paths, malformed JSON, duplicate object keys and invalid references fail the run.
 
 [PageTrace 0.1.0](https://github.com/Corner324/PageTrace) checks page progression, cross-page IDs, cursor stalls, cycles and end signals. The adapter checks typed IDs at their recorded row positions and compares each offered cursor with the next recorded request. It marks declared successful exports eligible internally and makes no claim about HTTP status. [python-jsonpath](https://pypi.org/project/python-jsonpath/) parses pointer components. Dependency versions and hashes are pinned because the adapter uses PageTrace's Python data model.
+
+本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。

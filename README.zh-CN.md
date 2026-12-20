@@ -1,6 +1,6 @@
 # Page Tie Witness · 离线核对 JSON 分页
 
-[English](README.md) · [先前工作和可复现对照](PRIOR_ART.md) · [MIT 许可证](LICENSE)
+[English](README.md) · [先前工作和可复现对照](PRIOR_ART.md) · [MITNC-1.0 许可证](LICENSE)
 
 **页尾还有哪些同值对象没出现在导出里？** 按清单顺序检查已导出的 JSON 文件。若有同一快照的独立基准，还能定位缺失对象在基准里的行号。
 
