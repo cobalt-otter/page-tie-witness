@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from contextlib import redirect_stdout
 from dataclasses import dataclass, replace
+import io
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -29,6 +32,8 @@ else:
 
 
 EXAMPLE = "python -I -B page_tie_witness.py examples/complete.json"
+__version__ = "1.1.0"
+MAX_JSON_BYTES = 32 * 1024 * 1024
 
 
 class Invalid(ValueError):
@@ -64,10 +69,32 @@ def validate_unicode(value):
 
 
 def read_json(path, label):
+    fd = None
     try:
-        require(path.suffix == ".json" and stat.S_ISREG(path.lstat().st_mode),
+        before = path.lstat()
+        require(path.suffix == ".json" and stat.S_ISREG(before.st_mode),
                 "expected a regular .json file")
-        text = path.read_text(encoding="utf-8-sig")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(path, flags)
+        st = os.fstat(fd)
+        require(stat.S_ISREG(st.st_mode), "expected a regular .json file")
+        require((before.st_dev, before.st_ino) == (st.st_dev, st.st_ino),
+                "file changed while opening")
+        require(st.st_size <= MAX_JSON_BYTES, f"file exceeds {MAX_JSON_BYTES}-byte size limit")
+        chunks, size = [], 0
+        while True:
+            chunk = os.read(fd, min(1024 * 1024, MAX_JSON_BYTES + 1 - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+            require(size <= MAX_JSON_BYTES, f"file exceeds {MAX_JSON_BYTES}-byte size limit")
+        after = os.fstat(fd)
+        require(after.st_size == st.st_size and after.st_mtime_ns == st.st_mtime_ns,
+                "file changed while reading")
+        os.close(fd)
+        fd = None
+        text = b"".join(chunks).decode("utf-8-sig")
         data = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant)
         if "\\ud" in text or "\\uD" in text:
             validate_unicode(data)
@@ -85,6 +112,12 @@ def read_json(path, label):
         raise Invalid(f"{label} / invalid Unicode, use UTF-8 and paired surrogate escapes") from None
     except (ValueError, RecursionError):
         raise Invalid(f"{label} / JSON value exceeds this interpreter's limits") from None
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def local_json(root, name, label):
@@ -456,6 +489,58 @@ def display(report, show_all):
             print(f"  {event['code']}  {NOTES[event['code']]}\n    {detail}")
 
 
+def render_markdown(report):
+    """Render full findings without IDs, sort keys or cursor values."""
+    s = report["summary"]
+    ref = s["reference_items"]
+    lines = [
+        "# Page Tie Witness report", "",
+        "| Metric | Value |", "| --- | --- |",
+        f"| Pages | {s['pages']} |",
+        f"| Rows | {s['items']} |",
+        f"| Distinct IDs | {s['distinct_ids']} |",
+        f"| Reference items | {ref if ref is not None else 'not assessed'} |",
+        f"| Resume prefix | {s['resume_prefix']} |",
+        f"| Page numbers | {s['page_numbers']} |",
+        f"| Request cursors checked | {s['request_cursors']} |",
+        f"| Next cursors checked | {s['next_cursors']} |",
+        f"| More flags checked | {s['more_flags']} |",
+        "",
+    ]
+    for kind in ("observations", "risks"):
+        events = report[kind]
+        lines.extend([f"## {kind.capitalize()} ({len(events)})", ""])
+        for event in events:
+            detail = ", ".join(f"{k}={v}" for k, v in event.items() if k != "code")
+            lines.append(f"- `{event['code']}`: {NOTES[event['code']]} ({detail})")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def write_exclusive(path, text):
+    """Create a brand-new 0600 file; clean up our own partial file on failure."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    try:
+        view = memoryview(text.encode("utf-8"))
+        while view:
+            written = os.write(fd, view)
+            view = view[written:]
+        os.close(fd)
+        fd = None
+    except BaseException:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, allow_abbrev=False,
@@ -470,11 +555,15 @@ Exit codes
   2  Invalid input, arguments or setup
 
 See README.md or README.zh-CN.md for offline setup and field mappings.""")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("manifest", type=Path, help="JSON with pages, items, id and order")
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument("--json", action="store_true", help="emit the full JSON report")
+    formats.add_argument("--markdown", action="store_true", help="emit a full Markdown report")
     formats.add_argument("--all", action="store_true",
                          help=f"show all text details (default: {PREVIEW} per section)")
+    parser.add_argument("--output", type=Path, default=None,
+                        help="exclusively create a new report file (never overwrite)")
     if len(sys.argv) == 1:
         parser.print_help(sys.stderr)
         return 2
@@ -491,12 +580,28 @@ See README.md or README.zh-CN.md for offline setup and field mappings.""")
     except (OSError, ValueError, RecursionError):
         print("Invalid input / unreadable path or JSON value", file=sys.stderr)
         return 2
-    if args.json:
-        print(json.dumps(result, indent=2))
+
+    if args.markdown:
+        rendered = render_markdown(result)
+    elif args.json:
+        rendered = json.dumps(result, indent=2) + "\n"
     else:
-        display(result, args.all)
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            display(result, args.all)
+        rendered = buffer.getvalue()
+
+    code = int(bool(result["observations"] or result["risks"]))
+    if args.output is not None:
+        try:
+            write_exclusive(args.output, rendered)
+        except OSError:
+            print("Output error / cannot exclusively create a new file there", file=sys.stderr)
+            return 2
+        return code
+    sys.stdout.write(rendered)
     sys.stdout.flush()
-    return int(bool(result["observations"] or result["risks"]))
+    return code
 
 
 if __name__ == "__main__":

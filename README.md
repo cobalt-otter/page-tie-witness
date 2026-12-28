@@ -111,3 +111,8 @@ Use trusted, static local files that fit in memory. The report prints positions,
 [PageTrace 0.1.0](https://github.com/Corner324/PageTrace) checks page progression, cross-page IDs, cursor stalls, cycles and end signals. The adapter checks typed IDs at their recorded row positions and compares each offered cursor with the next recorded request. It marks declared successful exports eligible internally and makes no claim about HTTP status. [python-jsonpath](https://pypi.org/project/python-jsonpath/) parses pointer components. Dependency versions and hashes are pinned because the adapter uses PageTrace's Python data model.
 
 本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。
+
+
+### Markdown and exclusive output file
+
+Add `--markdown` for a full Markdown report (mutually exclusive with `--json` and `--all`). Add `--output NEW_FILE` to write any report format to a newly created `0600` file instead of stdout. Existing files and symbolic links are never overwritten, and the output file is created only after the audit succeeds. `--version` prints the tool version and exits without reading input. Inputs are regular non-symlink `.json` files of at most 32 MiB each.

@@ -109,3 +109,8 @@ python -I -B page_tie_witness.py examples/loop.json --json
 请使用可信、静态且能放入内存的本地文件。报告输出位置、数量和配置为页码的数字。ID、排序字段和游标原值不会以这些字段的名义输出，分享前请确认页码路径。无效 JSON、重名键、缺少配置字段或基准不符合约定时会拒绝检查。
 
 [PageTrace 0.1.0](https://github.com/Corner324/PageTrace) 提供页码跳转、跨页 ID 重复、游标停滞、回环和结束信号检查。适配器逐行核对 ID 的类型、值和位置，逐页比较响应给出的下一游标与后续请求实际使用的游标。它将声明为成功导出的页面标为可检查，不推断 HTTP 状态。[python-jsonpath](https://pypi.org/project/python-jsonpath/) 提供路径解析。使用了 PageTrace 的 Python 数据模型，依赖版本和哈希已固定。
+
+
+### Markdown 报告与排他输出文件
+
+加 `--markdown` 输出完整 Markdown 报告（与 `--json`、`--all` 互斥）；加 `--output 新文件` 可把报告以 `0600` 权限排他写入新文件而不写 stdout，绝不覆盖已有文件或符号链接，且只有审计成功后才创建文件。`--version` 只输出版本号并退出。输入须为不超过 32 MiB 的普通非链接 `.json` 文件。
